@@ -311,6 +311,11 @@ local function plan_purchase(item_records,want)
     return finish(chosen)
 end
 local render
+local function qty_enabled(enabled)
+    ui.qty:EnableMouse(enabled)
+    ui.qty:SetAlpha(enabled and 1 or .5)
+    if not enabled then ui.qty:ClearFocus() end
+end
 local function buy_next()
     if not buy_queue or getn(buy_queue)==0 then
         buy_queue=nil
@@ -394,7 +399,7 @@ render=function()
             ui.unit_price:SetValue(marginal or 0)
             ui.total_price:SetValue(total or 0)
             for _,r in ipairs(listings) do tinsert(rows,{link=r.link,used=picked[r],cells={{money=unit_key(r)},auction_qty(r)}}) end
-            if buy_queue then ui.qty:Disable() else ui.qty:Enable() end
+            qty_enabled(not buy_queue)
             if buy_queue or aux.bid_in_progress() or getn(chosen)==0 then ui.buy:Disable() else ui.buy:Enable() end
         else
             local shown=direct_item and direct_item.key==detail_key and direct_item
@@ -402,7 +407,7 @@ render=function()
             ui.item_name:SetText(shown and shown.name or L'No items found')
             ui.available:SetText(shown and L'Buyable quantity: 0' or '')
             ui.icon:SetTexture(shown and shown.texture or nil)
-            ui.unit_price:SetValue(0);ui.total_price:SetValue(0);ui.qty:Enable();ui.buy:Disable()
+            ui.unit_price:SetValue(0);ui.total_price:SetValue(0);qty_enabled(true);ui.buy:Disable()
         end
         ui.prices:SetData(rows);ui.summary:Hide();ui.detail:Show()
     else
