@@ -6,7 +6,6 @@ local W=require 'aux.forever.widgets'
 local info=require 'aux.util.info'
 local scan=require 'aux.core.scan'
 local scan_util=require 'aux.util.scan'
-local filter_util=require 'aux.util.filter'
 local L=require('aux.locale').t
 local ui
 local records={}
@@ -520,12 +519,12 @@ function forever_item_search(item)
     ui.keyword:SetText(name or '')
     local target=item.item_key or item.key
     if not target and item_id then target=item_id..':'..(item.suffix_id or 0) end
-    local parsed=name and name~='' and filter_util.query(strlower(name)..'/exact')
+    local exact=item_id and scan_util.item_query(item_id)
     local query
-    if parsed then
-        query={blizzard_query=parsed.blizzard_query,validator=function(r)
+    if exact then
+        query={blizzard_query=exact.blizzard_query,validator=function(r)
             if target and r.item_key~=target then return end
-            return parsed.validator(r)
+            return exact.validator(r)
         end}
     else
         query={blizzard_query={name=name or ''},validator=function(r)
