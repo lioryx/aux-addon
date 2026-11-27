@@ -152,7 +152,8 @@ function M.list(parent,columns,click,options)
                         label:SetText('')
                         row.money=row.money or {}
                         if not row.money[j] then row.money[j]=amount(row) end
-                        row.money[j]:ClearAllPoints();row.money[j]:SetPoint('RIGHT',label,'RIGHT',0,0)
+                        row.money[j]:ClearAllPoints()
+                        if col.money=='LEFT' then row.money[j]:SetPoint('LEFT',label,'LEFT',0,0) else row.money[j]:SetPoint('RIGHT',label,'RIGHT',0,0) end
                         row.money[j]:SetValue(value.money);row.money[j]:Show()
                     else
                         label:SetText(value or '')
@@ -182,33 +183,6 @@ function M.list(parent,columns,click,options)
     end)
     return f
 end
-function M.money_input(parent,label,onchange)
-    local f=CreateFrame('Frame',nil,parent);gui.set_size(f,300,46)
-    local title=text(f,label,14);title:SetPoint('TOPLEFT',0,0);f.label=title
-    f.inputs={}
-    local units={{10000,'Gold'},{100,'Silver'},{1,'Copper'}}
-    for i,u in ipairs(units) do
-        local unit_index=i
-        local e=input(f,i==1 and 100 or 58);e:SetPoint('TOPLEFT',5+(i==1 and 0 or 122+(i-2)*86),-22)
-        e:SetNumeric(true);e:SetMaxLetters(i==1 and 7 or 2)
-        local icon=e:CreateTexture(nil,'ARTWORK');gui.set_size(icon,16,16);icon:SetPoint('RIGHT',e,'RIGHT',-5,0)
-        e:SetTextInsets(7,24,2,2)
-        media.coin(icon,i)
-        f.inputs[i]=e
-        e:SetScript('OnTextChanged',function() if not f.updating and this.forever_focused then onchange(f:GetAmount()) end end)
-        e:SetScript('OnEnterPressed',function() this:ClearFocus() end)
-        e:SetScript('OnTabPressed',function() f.inputs[mod(unit_index,3)+1]:SetFocus() end)
-    end
-    function f:GetAmount() return (tonumber(self.inputs[1]:GetText()) or 0)*10000+(tonumber(self.inputs[2]:GetText()) or 0)*100+(tonumber(self.inputs[3]:GetText()) or 0) end
-    function f:SetAmount(amount)
-        for _,e in ipairs(self.inputs) do if e.forever_focused then return end end
-        amount=math.max(0,math.floor((amount or 0)+.5));self.updating=true
-        self.inputs[1]:SetText(math.floor(amount/10000));self.inputs[2]:SetText(math.floor(mod(amount,10000)/100));self.inputs[3]:SetText(mod(amount,100));self.updating=false
-    end
-    f:SetAmount(0)
-    return f
-end
-
 -- Bundled three-coin atlas, with pfUI-style two-pixel number/icon spacing.
 function M.amount(parent)
     local f=CreateFrame('Frame',nil,parent);f:SetHeight(20);f.parts={}

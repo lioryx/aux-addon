@@ -67,6 +67,7 @@ function handle.LOAD()
         ignore_owner = true,
         crafting_cost = true,
         post_bid = false,
+        forever_buyout_only = true,
         post_duration = post.DURATION_24,
         post_stack = true,
         undercut = true,

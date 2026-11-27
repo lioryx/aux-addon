@@ -10,10 +10,17 @@ do
         if arg[3] ~= 'RightButton' or not aux.index(aux.get_tab(), 'CLICK_LINK') or not strfind(arg[1], '^item:%d+') then
             return orig(unpack(arg))
         end
-        local item_info = info.item(tonumber(aux.select(3, strfind(arg[1], '^item:(%d+)'))))
-        if item_info then
-            return aux.get_tab().CLICK_LINK(item_info)
-        end
+        local _, _, item_id, _, suffix_id = strfind(arg[1], '^item:(%d+):?(%d*):?(%d*)')
+        item_id, suffix_id = tonumber(item_id), tonumber(suffix_id) or 0
+        local item_info = item_id and info.item(item_id, suffix_id)
+        if not item_info then return orig(unpack(arg)) end
+        return aux.get_tab().CLICK_LINK({
+            name=item_info.name,
+            texture=item_info.texture,
+            item_id=item_id,
+            suffix_id=suffix_id,
+            item_key=item_id .. ':' .. suffix_id,
+        })
     end
 end
 

@@ -221,6 +221,8 @@ if locale == 'zhCN' or locale == 'zhTW' then
     translations['Price'] = '价格'
     translations['Available'] = '可用'
     translations['Quantity'] = '数量'
+    translations['Unit price'] = '单价'
+    translations['Total price'] = '总价'
     translations['Bid only'] = '仅竞标'
     translations['Buyable quantity: '] = '可购买数量：'
     translations['No items found'] = '未发现物品'

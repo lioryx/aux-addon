@@ -11,7 +11,7 @@ local search=require 'aux.tabs.search'
 local L=require('aux.locale').t
 local comparisons={}
 local compare_table, total_label, auto_label, history_label, one_price
-local comparison_sort, comparison_reverse=2,false
+local comparison_sort, comparison_reverse=1,false
 
 function forever_post_records_reset(key) comparisons[key]={} end
 function forever_post_record(key,record)
@@ -23,33 +23,35 @@ function forever_post_render()
     if not compare_table then return end
     local rows={}
     if selected_item then
+        local tiers,index={},{}
         for _,r in ipairs(comparisons[selected_item.key] or {}) do
-            tinsert(rows,{record=r,link=r.link,cells={{money=r.unit_blizzard_bid},r.buyout_price>0 and {money=r.unit_buyout_price} or L'Bid only',r.count,r.level}})
+            if (r.buyout_price or 0)>0 then
+                local price=aux.round(r.unit_buyout_price)
+                local tier=index[price]
+                if not tier then tier={price=price,count=0,link=r.link};index[price]=tier;tinsert(tiers,tier) end
+                tier.count=tier.count+(r.aux_quantity or r.count or 1)
+            end
         end
-        table.sort(rows,function(a,b)
-            local x,y=a.record,b.record
-            local av,bv
-            if comparison_sort==1 then av,bv=x.unit_blizzard_bid,y.unit_blizzard_bid
-            elseif comparison_sort==3 then av,bv=x.count,y.count
-            elseif comparison_sort==4 then av,bv=x.level,y.level
-            else av,bv=x.buyout_price>0 and x.unit_buyout_price or aux.huge,y.buyout_price>0 and y.unit_buyout_price or aux.huge end
-            if av==bv then return x.search_signature<y.search_signature end
+        table.sort(tiers,function(a,b)
+            local av,bv=comparison_sort==2 and a.count or a.price,comparison_sort==2 and b.count or b.price
+            if av==bv then return a.price<b.price end
             if comparison_reverse then return av>bv end
             return av<bv
         end)
+        for _,tier in ipairs(tiers) do tinsert(rows,{price=tier.price,link=tier.link,cells={{money=tier.price},tier.count}}) end
         local stack=stack_size_slider:GetValue()
         local count=stack_count_slider:GetValue()
         local buyout=get_unit_buyout_price()
-        local starting=forever_buyout_only and buyout or get_unit_start_price()
-        local automatic=not forever_buyout_only and starting==0
+        local buyout_only=aux.account_data.forever_buyout_only
+        local starting=buyout_only and buyout or get_unit_start_price()
+        local automatic=not buyout_only and starting==0
         total_label:SetText(automatic and L'Total: determined by automatic pricing' or L'Total: '..money.to_string(aux.round((buyout>0 and buyout or starting)*stack)*count))
         auto_label:SetText(automatic and L'Starting price 0 enables automatic pricing; the final buyout may change.' or '')
         local h=history.value(selected_item.key)
         history_label:SetText(L'Historical value: '..(h and money.to_string(h) or L'Unknown'))
-        unit_start_price_input:SetAmount(get_unit_start_price());unit_buyout_price_input:SetAmount(buyout)
         unit_start_price_input.label:SetText(selected_item.max_charges and L'Starting price per charge' or L'Unit Starting Price')
         unit_buyout_price_input.label:SetText(selected_item.max_charges and L'Buyout price per charge' or L'Unit Buyout Price')
-        if forever_buyout_only then unit_start_price_input:Hide();start_price_percentage:Hide() else unit_start_price_input:Show();start_price_percentage:Show() end
+        unit_buyout_price_input:SetPoint('TOPLEFT',18,buyout_only and -122 or -180)
     else total_label:SetText('');auto_label:SetText('');history_label:SetText('') end
     compare_table:SetData(rows)
 end
@@ -59,18 +61,16 @@ function aux.handle.INIT_UI()
     frame.content=CreateFrame('Frame',nil,frame);frame.content:SetAllPoints()
     frame.parameters=W.panel(frame.content);frame.parameters:SetPoint('TOPLEFT',0,-36);frame.parameters:SetPoint('BOTTOMLEFT',0,0);frame.parameters:SetWidth(413)
     local compare_panel=W.panel(frame.content);compare_panel:SetPoint('TOPLEFT',421,-36);compare_panel:SetPoint('BOTTOMRIGHT',0,0)
-    compare_table=W.list(compare_panel,{{name=L'Bid / unit',width=.34},{name=L'Buyout / unit',width=.34},{name=L'Quantity',width=.16},{name=L'Lvl',width=.16}},function(row,button)
-        if not selected_item then return end
-        if IsShiftKeyDown() and ChatFrameEditBox:IsVisible() then ChatFrameEditBox:Insert(row.record.link);return end
-        if IsControlKeyDown() then DressUpItemLink(row.record.link);return end
+    compare_table=W.list(compare_panel,{{name=L'Buyout / unit',width=.66,money='LEFT'},{name=L'Quantity',width=.34,align='RIGHT'}},function(row)
+        if not selected_item or not row.price then return end
+        if IsShiftKeyDown() and ChatFrameEditBox:IsVisible() and row.link then ChatFrameEditBox:Insert(row.link);return end
+        if IsControlKeyDown() and row.link then DressUpItemLink(row.link);return end
         unit_start_price_input:ClearFocus();unit_buyout_price_input:ClearFocus()
-        local r=row.record
-        local record={unit_price=button=='RightButton' and r.unit_blizzard_bid or r.unit_buyout_price,stack_size=r.aux_quantity,own=info.is_player(r.owner)}
-        set_bid_selection();set_buyout_selection()
-        if button=='RightButton' or r.buyout_price==0 then record.unit_price=r.unit_blizzard_bid;set_bid_selection(record) else set_buyout_selection(record) end
+        local stack=stack_size_slider:GetValue()
+        set_bid_selection();set_buyout_selection({unit_price=row.price,stack_size=stack>0 and stack or 1,own=false})
         refresh=true
     end);compare_table:SetPoint('TOPLEFT',5,-4);compare_table:SetPoint('BOTTOMRIGHT',-5,35)
-    compare_table.sort_column=2
+    compare_table.sort_column=1
     compare_table.sort=function(col) if comparison_sort==col then comparison_reverse=not comparison_reverse else comparison_sort=col;comparison_reverse=false end;forever_post_render() end
     history_label=W.text(compare_panel,'',13);history_label:SetPoint('BOTTOMLEFT',12,12)
     frame.inventory=W.panel(frame);frame.inventory:SetFrameLevel(frame:GetFrameLevel()+20);frame.inventory:SetPoint('TOPLEFT',0,-36);frame.inventory:SetPoint('BOTTOMLEFT',0,0);frame.inventory:SetWidth(413)
@@ -88,24 +88,41 @@ function aux.handle.INIT_UI()
     item=gui.item(frame.parameters);item:SetPoint('TOPLEFT',14,-12);item:SetWidth(380)
     item.button:SetScript('OnEnter',function() if selected_item then info.set_tooltip(selected_item.itemstring,this,'ANCHOR_RIGHT') end end)
     item.button:SetScript('OnLeave',function() GameTooltip:Hide() end)
-    one_price=W.check(frame.parameters,L'Buyout only',function(enabled) forever_buyout_only=enabled;aux.account_data.forever_buyout_only=enabled;refresh=true end)
+    one_price=W.check(frame.parameters,L'Buyout only',function(enabled)
+        aux.account_data.forever_buyout_only=enabled
+        unit_start_price_input:ClearFocus()
+        refresh=true
+    end)
     one_price:SetPoint('TOPLEFT',12,-65)
-    local function price_input(label,start)
-        local input=W.money_input(frame.parameters,label,function(amount)
-            if not selected_item then return end
-            set_bid_selection();set_buyout_selection()
-            if start then set_unit_start_price(amount) else set_unit_buyout_price(amount) end
+    local function price_input(label,is_start)
+        local editbox=gui.editbox(frame.parameters)
+        local get_amount=is_start and get_unit_start_price or get_unit_buyout_price
+        local set_amount=is_start and set_unit_start_price or set_unit_buyout_price
+        editbox:SetWidth(240);editbox:SetHeight(24);editbox:SetAlignment('RIGHT');editbox:SetFontSize(17)
+        editbox.label=W.text(editbox,label,14);editbox.label:SetPoint('BOTTOMLEFT',editbox,'TOPLEFT',0,4)
+        local percentage=W.text(editbox,'',12);percentage:SetPoint('LEFT',editbox,'RIGHT',8,0)
+        if is_start then start_price_percentage=percentage else buyout_price_percentage=percentage end
+        editbox.formatter=function() return money.to_string(get_amount(),true) end
+        -- SetText also fires OnTextChanged. A focused edit writes copper only when the parsed value differs, so blur and refresh cannot loop.
+        editbox.change=function()
+            if not this.focused or not selected_item then return end
+            local amount=money.from_string(this:GetText())
+            if not amount or amount==get_amount() then return end
+            if is_start then set_bid_selection() end
+            set_buyout_selection()
+            set_amount(amount)
             refresh=true
-        end)
-        function input:SetText(value) self:SetAmount(money.from_string(value) or 0) end
-        function input:SetFocus() self.inputs[1]:SetFocus() end
-        function input:ClearFocus() for _,e in ipairs(self.inputs) do e:ClearFocus() end end
-        return input
+        end
+        editbox.enter=function() this:ClearFocus() end
+        editbox.focus_loss=function() this:SetText(money.to_string(get_amount(),true,nil,nil,true)) end
+        return editbox
     end
-    unit_start_price_input=price_input(L'Unit Starting Price',true);unit_start_price_input:SetPoint('TOPLEFT',18,-100)
-    unit_buyout_price_input=price_input(L'Unit Buyout Price',false);unit_buyout_price_input:SetPoint('TOPLEFT',18,-158)
-    start_price_percentage=W.text(unit_start_price_input,'',12);start_price_percentage:SetPoint('TOPRIGHT',80,-24)
-    buyout_price_percentage=W.text(unit_buyout_price_input,'',12);buyout_price_percentage:SetPoint('TOPRIGHT',80,-24)
+    unit_start_price_input=price_input(L'Unit Starting Price',true);unit_start_price_input:SetPoint('TOPLEFT',18,-122)
+    unit_buyout_price_input=price_input(L'Unit Buyout Price',false);unit_buyout_price_input:SetPoint('TOPLEFT',18,-180)
+    unit_start_price_input:SetScript('OnTabPressed',function() unit_buyout_price_input:SetFocus() end)
+    unit_buyout_price_input:SetScript('OnTabPressed',function()
+        if IsShiftKeyDown() and unit_start_price_input:IsShown() then unit_start_price_input:SetFocus() else stack_size_slider.editbox:SetFocus() end
+    end)
     stack_size_slider=gui.slider(frame.parameters);stack_size_slider:SetPoint('TOPLEFT',18,-230);stack_size_slider:SetWidth(160);stack_size_slider:SetValueStep(1);stack_size_slider.label:SetText(L'Stack Size')
     stack_size_slider:SetScript('OnValueChanged',function() quantity_update(true) end)
     stack_size_slider:SetScript('OnMouseUp',function() if selected_item and aux.account_data.post_stack then local s=read_settings();s.stack_size=stack_size_slider:GetValue();write_settings(s) end end)
@@ -144,6 +161,5 @@ function aux.handle.INIT_UI()
 end
 function aux.handle.LOAD()
     if not gui.is_forever() then return end
-    forever_buyout_only=aux.account_data.forever_buyout_only and true or false
-    one_price:SetChecked(forever_buyout_only)
+    one_price:SetChecked(aux.account_data.forever_buyout_only)
 end

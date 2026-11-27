@@ -3,6 +3,7 @@ local aux=require 'aux'
 local gui=require 'aux.gui'
 local W=require 'aux.forever.widgets'
 local al=require 'aux.gui.auction_listing'
+local sort_util=require 'aux.util.sort'
 local money=require 'aux.util.money'
 local L=require('aux.locale').t
 local function cmp(field)
@@ -20,15 +21,23 @@ function M.build(kind,update,select,refresh)
     local panel=W.panel(u.frame);panel:SetPoint('TOPLEFT',198,-43);panel:SetPoint('BOTTOMRIGHT',0,0)
     local holder=CreateFrame('Frame',nil,panel);holder:SetPoint('TOPLEFT',5,-5);holder:SetPoint('BOTTOMRIGHT',-5,5)
     local cols={
-        {title=L'Item',width=.49,init=function(_,cell)
+        {title=L'Item',width=.41,init=function(_,cell)
             cell.icon=cell:CreateTexture(nil,'ARTWORK');gui.set_size(cell.icon,18,18);cell.icon:SetPoint('LEFT',2,0)
             cell.text:ClearAllPoints();cell.text:SetPoint('TOPLEFT',24,0);cell.text:SetPoint('BOTTOMRIGHT',0,0)
         end,fill=function(cell,r) cell.icon:SetTexture(r.texture);cell.text:SetText(r.link) end,cmp=cmp('name')},
+        {title=L'Lvl',width=.08,align='CENTER',fill=function(cell,r)
+            if not r.slot or r.slot=='' then cell.text:SetText('');return end
+            local level=r.level or 0
+            cell.text:SetText(UnitLevel('player')<level and aux.color.red(level) or level)
+        end,cmp=function(a,b,desc)
+            local function level(r) if not r.slot or r.slot=='' then return -1 end return r.level or 0 end
+            return sort_util.compare(level(a),level(b),desc)
+        end},
         {title=L'Bid',width=.19,align='RIGHT',init=function(_,cell) cell.money=W.amount(cell);cell.money:SetPoint('RIGHT',cell,'RIGHT',-4,0) end,fill=function(cell,r) cell.text:SetText('');cell.money:SetValue(r.blizzard_bid) end,cmp=cmp('blizzard_bid')},
         {title=L'Buyout',width=.2,align='RIGHT',init=function(_,cell) cell.money=W.amount(cell);cell.money:SetPoint('RIGHT',cell,'RIGHT',-4,0) end,fill=function(cell,r) if r.buyout_price>0 then cell.text:SetText('');cell.money:SetValue(r.buyout_price);cell.money:Show() else cell.money:Hide();cell.text:SetText(L'Bid only') end end,cmp=cmp('buyout_price')},
         {title=L'Time Left',width=.12,align='CENTER',fill=function(cell,r) cell.text:SetText(al.time_left(r.duration)) end,cmp=cmp('duration')}
     }
-    u.listing=al.new(holder,20,cols);u.listing:SetSort(1,2,3,4);u.listing:Reset()
+    u.listing=al.new(holder,20,cols);u.listing:SetSort(1,3,4,5);u.listing:Reset()
     u.status=gui.status_bar(u.frame);u.status:SetPoint('BOTTOMLEFT',198,-30);gui.set_size(u.status,310,24)
     u.empty=W.text(panel,L'No items found',16);u.empty:SetPoint('TOP',0,-100)
     u.buy=W.button(u.frame,kind=='owner' and L'Cancel Auction' or L'Buyout',125,function() end);u.buy:SetPoint('BOTTOMRIGHT',-38,-30);u.buy:Disable()

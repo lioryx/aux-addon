@@ -4,6 +4,7 @@ local T = require 'T'
 local L = require('aux.locale').t
 local aux = require 'aux'
 local info = require 'aux.util.info'
+local gui = require 'aux.gui'
 local money = require 'aux.util.money'
 local history = require 'aux.core.history'
 local search_tab = require 'aux.tabs.search'
@@ -32,9 +33,14 @@ do
         f:SetScript('OnMouseUp', function()
             if arg1 == 'RightButton' then
                 if aux.get_tab() then
+                    local name = _G[this:GetName() .. 'Name']:GetText()
                     aux.set_tab(1)
-                    search_tab.set_filter(_G[this:GetName() .. 'Name']:GetText() .. '/exact')
-                    search_tab.execute(nil, false)
+                    if gui.is_forever() then
+                        search_tab.forever_search_item({name=name})
+                    else
+                        search_tab.set_filter(name .. '/exact')
+                        search_tab.execute(nil, false)
+                    end
                 end
             end
         end)

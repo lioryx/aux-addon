@@ -204,7 +204,7 @@ function post_auctions()
 	if selected_item then
         local unit_start_price = get_unit_start_price()
         local unit_buyout_price = get_unit_buyout_price()
-        if gui.is_forever() and forever_buyout_only then unit_start_price = unit_buyout_price end
+        if gui.is_forever() and aux.account_data.forever_buyout_only then unit_start_price = unit_buyout_price end
         local stack_size = stack_size_slider:GetValue()
         local stack_count
         stack_count = stack_count_slider:GetValue()
@@ -265,7 +265,7 @@ function validate_parameters()
     end
     if gui.is_forever() then
         if stack_count_slider:GetValue() < 1 or stack_size_slider:GetValue() < 1 then post_button:Disable(); return end
-        if forever_buyout_only then
+        if aux.account_data.forever_buyout_only then
             if get_unit_buyout_price() > 0 then post_button:Enable() else post_button:Disable() end
             return
         end
@@ -303,7 +303,7 @@ function update_item_configuration()
         hide_checkbox:Hide()
         vendor_price_label:Hide()
     else
-		unit_start_price_input:Show()
+		if gui.is_forever() and aux.account_data.forever_buyout_only then unit_start_price_input:Hide() else unit_start_price_input:Show() end
         unit_buyout_price_input:Show()
         stack_size_slider:Show()
         stack_count_slider:Show()
